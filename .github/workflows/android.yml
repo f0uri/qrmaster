@@ -1,49 +1,143 @@
 name: android
+
 on:
+  push:
+    branches: ["**"]
+  pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Unzip source
-        run: |
-          unzip -o source.zip -d . || true
-          rm -f source.zip
-          find . -name local.properties -delete || true
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run UI & OTA verification tests
+        run: node --test test/qrmaster.test.mjs
+
+      - name: Prepare OTA bundle metadata
+        run: node scripts/build-ota-bundle.mjs
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-      - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v3
-        with:
-          gradle-version: '8.10'
-      - name: Build debug APK
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK platform & accept licenses
         run: |
-          set -e
-          export GRADLE_OPTS="-Xmx4096m"
-          GRADLEW=$(find . -maxdepth 3 -name gradlew -type f | head -n 1)
-          if [ -n "$GRADLEW" ]; then
-            echo "Using Gradle wrapper: $GRADLEW"
-            cd "$(dirname "$GRADLEW")"
-            chmod +x gradlew
-            sed -i 's/\r$//' gradlew || true
-            if ! ./gradlew assembleDebug --stacktrace; then
-              echo "Wrapper build failed - retrying with installed Gradle"
-              gradle assembleDebug --stacktrace
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" > /dev/null
+          sdkmanager --list_installed | head -20
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10"
+
+      - name: Prepare optional release keystore
+        id: signing
+        if: github.event_name != 'pull_request'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD:-}" ] && [ -n "${ANDROID_KEY_ALIAS:-}" ] && [ -n "${ANDROID_KEY_PASSWORD:-}" ]; then
+            KEYSTORE_PATH="$RUNNER_TEMP/qrmaster-release.jks"
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+            if [ -s "$KEYSTORE_PATH" ]; then
+              echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_PATH" >> "$GITHUB_ENV"
+              echo "has_keystore=true" >> "$GITHUB_OUTPUT"
+              exit 0
             fi
-          else
-            echo "gradlew not found - building with installed Gradle"
-            PROJ=$(dirname "$(find . -maxdepth 3 -name 'settings.gradle*' -type f | head -n 1)")
-            if [ -n "$PROJ" ] && [ "$PROJ" != "." ]; then cd "$PROJ"; fi
-            gradle assembleDebug --stacktrace
           fi
-      - name: Upload APK
+          echo "has_keystore=false" >> "$GITHUB_OUTPUT"
+
+      - name: Build Android APK
+        env:
+          GRADLE_OPTS: "-Xmx4096m"
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ "${{ steps.signing.outputs.has_keystore }}" = "true" ]; then
+            gradle --no-daemon :app:assembleRelease --stacktrace
+            cp app/build/outputs/apk/release/app-release.apk QRMaster.apk
+          else
+            gradle --no-daemon :app:assembleDebug --stacktrace
+            cp app/build/outputs/apk/debug/app-debug.apk QRMaster.apk
+          fi
+          ls -lh QRMaster.apk
+          unzip -l QRMaster.apk | grep -q 'assets/index.html'
+          unzip -l QRMaster.apk | grep -q 'assets/icon.jpg'
+          unzip -l QRMaster.apk | grep -q 'assets/ota-builtin.json'
+          unzip -l QRMaster.apk | grep -q 'assets/vendor/qr.min.js'
+
+      - name: Finalize OTA bundle and manifest with APK SHA-256
+        env:
+          QRMASTER_APK_PATH: QRMaster.apk
+        run: |
+          node scripts/build-ota-bundle.mjs
+          ls -lh build/ota/ota-bundle.zip build/ota/ota-manifest.json
+          cat build/ota/ota-manifest.json
+
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: GitBuild-apk
           path: |
-            **/build/outputs/apk/*/*.apk
+            QRMaster.apk
+            app/build/outputs/apk/*/*.apk
           if-no-files-found: error
+
+      - name: Upload OTA bundle artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: QRMaster-ota
+          path: |
+            build/ota/ota-manifest.json
+            build/ota/ota-bundle.zip
+          if-no-files-found: error
+
+      - name: Publish OTA release on main
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ota-latest"
+          VER="2.0.${GITHUB_RUN_NUMBER}"
+          BUNDLE_VER=$((100 + GITHUB_RUN_NUMBER))
+          NOTES=$(printf 'تحديث هوائي مباشر (OTA) لتطبيق QRMaster.\n\nVersion-Name: %s\nBundle-Version: %s\nCommit: %s' "$VER" "$BUNDLE_VER" "$GITHUB_SHA")
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              build/ota/ota-manifest.json \
+              build/ota/ota-bundle.zip \
+              QRMaster.apk \
+              --clobber
+            gh release edit "$TAG" \
+              --title "QRMaster $VER" \
+              --notes "$NOTES" \
+              --latest
+          else
+            gh release create "$TAG" \
+              build/ota/ota-manifest.json \
+              build/ota/ota-bundle.zip \
+              QRMaster.apk \
+              --title "QRMaster $VER" \
+              --notes "$NOTES" \
+              --latest
+          fi
