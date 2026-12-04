@@ -3,7 +3,7 @@
   "versionName": "2.0.0",
   "minNativeVersion": 1,
   "bundleUrl": "https://github.com/f0uri/qrmaster/releases/latest/download/ota-bundle.zip",
-  "bundleSha256": "ece974e57dc09614e4c46f9f134925e88bc7e827be4991980c6d34060e61ec14",
+  "bundleSha256": "33be7169cbbdeb415c5f507f09a0ea8c840bf5036416215e84789b64e8dff577",
   "apkUrl": "https://github.com/f0uri/qrmaster/releases/latest/download/QRMaster.apk",
   "apkSha256": ""
 }
