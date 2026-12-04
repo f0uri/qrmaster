@@ -1,0 +1,2742 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="color-scheme" content="light dark" />
+<script>
+  try {
+    if (/QRMasterApp/.test(navigator.userAgent)) {
+      document.documentElement.classList.add("native-app");
+    }
+  } catch (e) {}
+</script>
+<link rel="icon" href="icon.jpg" />
+<title>QRMaster — ماسح ومولّد رموز QR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    color-scheme: light dark;
+    --page-bg: #f5f2ec;
+    --page-line: rgba(168, 121, 24, 0.08);
+    --glow-a: rgba(233, 190, 90, 0.38);
+    --glow-b: rgba(240, 205, 120, 0.34);
+    --glow-c: rgba(201, 150, 46, 0.22);
+    --gold-1: #E9BE5A;
+    --gold-2: #C9962E;
+    --gold-press-1: #CFA13E;
+    --gold-press-2: #A6761B;
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent !important;
+    tap-highlight-color: transparent;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    -webkit-tap-highlight-color: transparent !important;
+  }
+
+  button, a, input, select, textarea, label, [role="button"] {
+    -webkit-tap-highlight-color: transparent !important;
+    tap-highlight-color: transparent;
+  }
+
+  a, a:visited, a:hover, a:active {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  ::selection {
+    background: rgba(201, 150, 46, 0.32);
+    color: inherit;
+  }
+  ::-moz-selection {
+    background: rgba(201, 150, 46, 0.32);
+    color: inherit;
+  }
+
+  .screen {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+  .screen input,
+  .screen textarea,
+  .selectable-text {
+    -webkit-user-select: text;
+    user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  input, textarea {
+    caret-color: #C9962E;
+    accent-color: #C9962E;
+  }
+  input::selection, textarea::selection {
+    background: rgba(201, 150, 46, 0.32);
+  }
+  input[type="search"]::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+
+  :focus {
+    outline-color: #C9962E;
+  }
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+  :focus-visible {
+    outline: 2px solid #E9BE5A;
+    outline-offset: 2px;
+  }
+
+  body {
+    font-family: "IBM Plex Sans Arabic", "Noto Sans Arabic", Tahoma, sans-serif;
+    background: var(--page-bg);
+    color: #231b0c;
+    min-height: 100vh;
+    overflow-x: hidden;
+    -webkit-font-smoothing: antialiased;
+    transition: background 0.35s ease;
+  }
+
+  body.outer-dark {
+    --page-bg: #080b0f;
+    --page-line: rgba(233, 190, 90, 0.07);
+    --glow-a: rgba(233, 190, 90, 0.18);
+    --glow-b: rgba(201, 150, 46, 0.14);
+    --glow-c: rgba(201, 150, 46, 0.10);
+  }
+
+  button {
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  /* ---------- Ambient Outer Backdrop (Desktop Preview) ---------- */
+  .ambient {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+  }
+  .ambient::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(560px 420px at 88% 8%, var(--glow-b), transparent 65%),
+      radial-gradient(640px 480px at 8% 88%, var(--glow-a), transparent 65%),
+      radial-gradient(420px 320px at 55% 102%, var(--glow-c), transparent 65%);
+  }
+  .ambient::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0.55;
+    background-image:
+      linear-gradient(var(--page-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--page-line) 1px, transparent 1px);
+    background-size: 56px 56px;
+    -webkit-mask-image: radial-gradient(ellipse 90% 70% at 50% 40%, #000 30%, transparent 75%);
+            mask-image: radial-gradient(ellipse 90% 70% at 50% 40%, #000 30%, transparent 75%);
+  }
+
+  .layout {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    margin: 0 auto;
+    padding: clamp(14px, 3vh, 30px) 14px 36px;
+    display: flex;
+    justify-content: center;
+  }
+
+  .stage {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    max-width: 404px;
+    flex: none;
+  }
+
+  .phone {
+    width: 100%;
+    flex: none;
+    border-radius: 54px;
+    padding: 11px;
+    background: linear-gradient(160deg, #3c3528, #1a1711 32%, #28231a 70%, #0f0d09);
+    box-shadow:
+      0 48px 96px -22px rgba(24, 18, 6, 0.52),
+      0 0 0 1px rgba(233, 190, 90, 0.22),
+      inset 0 1px 1px rgba(255, 245, 220, 0.25);
+  }
+
+  /* ---------- App Screen Tokens: Light Glass & Gold (Default) ---------- */
+  .screen {
+    --bg-main: #f7f5f0;
+    --ink: #241b0b;
+    --ink-2: #78684c;
+    --ink-3: #9e8e71;
+    --gold-txt: #9e7312;
+    --gold-ic: #b6841c;
+    --line: rgba(168, 121, 24, 0.13);
+    --track: rgba(168, 121, 24, 0.13);
+
+    --glass-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.84), rgba(255, 255, 255, 0.58) 55%, rgba(255, 255, 255, 0.72));
+    --glass-brd: rgba(255, 255, 255, 0.94);
+    --glass-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.98),
+      inset 0 -1px 0 rgba(201, 150, 46, 0.10),
+      0 20px 42px -18px rgba(46, 35, 10, 0.15);
+
+    --soft-bg: rgba(255, 255, 255, 0.62);
+    --soft-brd: rgba(255, 255, 255, 0.86);
+    --soft-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.92),
+      0 10px 24px -14px rgba(46, 35, 10, 0.12);
+
+    --btn-gold-bg: linear-gradient(160deg, #E9BE5A, #C9962E);
+    --btn-gold-active: linear-gradient(160deg, #CFA13E, #A6761B);
+    --btn-gold-brd: rgba(255, 255, 255, 0.58);
+    --btn-gold-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.62),
+      0 14px 28px -11px rgba(201, 150, 46, 0.68);
+    --btn-gold-ink: #241a02;
+
+    --btn-sec-bg: linear-gradient(160deg, rgba(255, 255, 255, 0.92), rgba(249, 243, 229, 0.78));
+    --btn-sec-brd: rgba(201, 150, 46, 0.36);
+    --btn-sec-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      0 8px 18px -12px rgba(46, 35, 10, 0.24);
+    --btn-sec-active: linear-gradient(160deg, #D5A949, #B38120);
+    --btn-sec-active-ink: #241a02;
+
+    --bar-bg: linear-gradient(150deg, rgba(255, 252, 245, 0.88), rgba(248, 239, 218, 0.74));
+    --bar-brd: rgba(233, 190, 90, 0.55);
+    --bar-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      0 22px 44px -12px rgba(140, 100, 18, 0.26);
+
+    --sheet-bg: linear-gradient(160deg, rgba(255, 253, 249, 0.95), rgba(249, 244, 233, 0.97));
+    --toast-bg: linear-gradient(150deg, rgba(255, 253, 248, 0.96), rgba(249, 243, 229, 0.96));
+    --input-bg: rgba(255, 255, 255, 0.72);
+    --input-brd: rgba(201, 150, 46, 0.28);
+
+    position: relative;
+    border-radius: 44px;
+    overflow: hidden;
+    height: min(836px, calc(100vh - 64px));
+    min-height: 620px;
+    background: var(--bg-main);
+    color: var(--ink);
+    display: flex;
+    flex-direction: column;
+    font-size: 15px;
+    transition: background 0.38s ease, color 0.28s ease;
+  }
+
+  /* ---------- Dark Mode (#0D1117 + Gold Touches) ---------- */
+  .screen.dark {
+    --bg-main: #0D1117;
+    --ink: #f5efe2;
+    --ink-2: #b3a68e;
+    --ink-3: #837863;
+    --gold-txt: #E9BE5A;
+    --gold-ic: #E9BE5A;
+    --line: rgba(233, 190, 90, 0.13);
+    --track: rgba(233, 190, 90, 0.15);
+
+    --glass-bg: linear-gradient(145deg, rgba(233, 190, 90, 0.09), rgba(255, 255, 255, 0.04) 55%, rgba(201, 150, 46, 0.06));
+    --glass-brd: rgba(233, 190, 90, 0.20);
+    --glass-shadow:
+      inset 0 1px 0 rgba(255, 244, 214, 0.12),
+      0 20px 40px -18px rgba(0, 0, 0, 0.72);
+
+    --soft-bg: rgba(233, 190, 90, 0.07);
+    --soft-brd: rgba(233, 190, 90, 0.17);
+    --soft-shadow:
+      inset 0 1px 0 rgba(255, 244, 214, 0.08),
+      0 10px 24px -14px rgba(0, 0, 0, 0.55);
+
+    --btn-gold-bg: linear-gradient(160deg, #E9BE5A, #C9962E);
+    --btn-gold-active: linear-gradient(160deg, #C9962E, #9C6F16);
+    --btn-gold-brd: rgba(255, 245, 218, 0.38);
+    --btn-gold-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.42),
+      0 14px 28px -12px rgba(201, 150, 46, 0.55);
+    --btn-gold-ink: #221802;
+
+    --btn-sec-bg: linear-gradient(160deg, rgba(233, 190, 90, 0.15), rgba(201, 150, 46, 0.08));
+    --btn-sec-brd: rgba(233, 190, 90, 0.30);
+    --btn-sec-shadow:
+      inset 0 1px 0 rgba(255, 244, 214, 0.14),
+      0 10px 20px -14px rgba(0, 0, 0, 0.78);
+    --btn-sec-active: linear-gradient(160deg, #C9962E, #9C6F16);
+    --btn-sec-active-ink: #221802;
+
+    --bar-bg: linear-gradient(150deg, rgba(26, 31, 39, 0.88), rgba(13, 17, 23, 0.92));
+    --bar-brd: rgba(233, 190, 90, 0.28);
+    --bar-shadow:
+      inset 0 1px 0 rgba(233, 190, 90, 0.18),
+      0 24px 46px -12px rgba(0, 0, 0, 0.82);
+
+    --sheet-bg: linear-gradient(160deg, rgba(24, 30, 39, 0.96), rgba(13, 17, 23, 0.98));
+    --toast-bg: linear-gradient(150deg, rgba(28, 34, 44, 0.96), rgba(15, 20, 27, 0.98));
+    --input-bg: rgba(255, 255, 255, 0.045);
+    --input-brd: rgba(233, 190, 90, 0.24);
+  }
+
+  /* ---------- Ambient Screen Glow ---------- */
+  .screen-bg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    color: rgba(168, 121, 24, 0.16);
+  }
+  .screen-bg::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(340px 260px at 105% -4%, rgba(233, 190, 90, 0.42), transparent 64%),
+      radial-gradient(340px 280px at -14% 24%, rgba(240, 205, 120, 0.36), transparent 64%),
+      radial-gradient(300px 250px at 85% 96%, rgba(201, 150, 46, 0.24), transparent 64%),
+      linear-gradient(180deg, #fcfbf8, #f5f1e7 58%, #f7f5f0);
+  }
+  .screen.dark .screen-bg {
+    color: rgba(233, 190, 90, 0.22);
+  }
+  .screen.dark .screen-bg::before {
+    background:
+      radial-gradient(340px 260px at 105% -4%, rgba(233, 190, 90, 0.18), transparent 64%),
+      radial-gradient(340px 280px at -14% 26%, rgba(201, 150, 46, 0.12), transparent 64%),
+      radial-gradient(280px 240px at 82% 96%, rgba(201, 150, 46, 0.10), transparent 64%),
+      linear-gradient(180deg, #0D1117, #0D1117);
+  }
+  .screen-bg::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    opacity: 0.34;
+    background-image: radial-gradient(currentColor 1px, transparent 1.2px);
+    background-size: 22px 22px;
+    -webkit-mask-image: linear-gradient(180deg, #000, transparent 42%);
+            mask-image: linear-gradient(180deg, #000, transparent 42%);
+  }
+
+  /* ---------- Phone Status Bar (Preview Frame Only) ---------- */
+  .island {
+    position: absolute;
+    top: 11px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 102px;
+    height: 26px;
+    border-radius: 999px;
+    background: #0b0a08;
+    z-index: 40;
+    box-shadow: inset 0 0 0 1px rgba(233, 190, 90, 0.14);
+  }
+  .statusbar {
+    position: relative;
+    z-index: 30;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 26px 4px;
+    font-size: 13px;
+    font-weight: 600;
+    direction: ltr;
+    color: var(--ink);
+  }
+  .statusbar .sic {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    color: var(--gold-txt);
+  }
+
+  /* ---------- Persistent Top App Bar ---------- */
+  .topbar {
+    position: relative;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 18px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+  .brand-icon-wrap {
+    width: 46px;
+    height: 46px;
+    flex: none;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 1px solid rgba(201, 150, 46, 0.35);
+    box-shadow: 0 8px 18px -10px rgba(168, 121, 24, 0.45);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    padding: 0;
+  }
+  .brand-icon {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .brand-copy {
+    min-width: 0;
+  }
+  .brand-title {
+    margin: 0;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--gold-txt);
+    letter-spacing: -0.01em;
+  }
+  .brand-sub {
+    display: block;
+    font-size: 12px;
+    color: var(--ink-2);
+    margin-top: 2px;
+  }
+
+  .iconbtn {
+    width: 42px;
+    height: 42px;
+    min-height: 42px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    color: var(--gold-ic);
+    background: var(--btn-sec-bg);
+    border: 1px solid var(--btn-sec-brd);
+    box-shadow: var(--btn-sec-shadow);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    padding: 0;
+    transition: transform 0.14s ease, background 0.16s ease, color 0.16s ease;
+  }
+  .iconbtn:active {
+    transform: scale(0.94);
+    background: var(--btn-sec-active);
+    color: var(--btn-sec-active-ink);
+    border-color: rgba(166, 118, 27, 0.7);
+  }
+
+  /* ---------- Pages Container ---------- */
+  .pages {
+    position: relative;
+    z-index: 5;
+    flex: 1;
+    overflow: hidden;
+  }
+  .page {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    padding: 16px 18px 112px;
+    display: none;
+    scrollbar-width: none;
+  }
+  .page::-webkit-scrollbar {
+    display: none;
+  }
+  .page.active {
+    display: block;
+    animation: pageIn 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes pageIn {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.99);
+    }
+  }
+
+  /* ---------- Headings ---------- */
+  .page-head {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 2px 2px 16px;
+  }
+  .page-head h2 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--ink);
+  }
+  .page-head p {
+    margin: 4px 0 0;
+    font-size: 12.5px;
+    color: var(--ink-2);
+    line-height: 1.5;
+  }
+
+  /* ---------- Glass Cards ---------- */
+  .glass {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-brd);
+    border-radius: 26px;
+    backdrop-filter: blur(22px) saturate(160%);
+    -webkit-backdrop-filter: blur(22px) saturate(160%);
+    box-shadow: var(--glass-shadow);
+  }
+  .glass-soft {
+    background: var(--soft-bg);
+    border: 1px solid var(--soft-brd);
+    border-radius: 20px;
+    backdrop-filter: blur(16px) saturate(150%);
+    -webkit-backdrop-filter: blur(16px) saturate(150%);
+    box-shadow: var(--soft-shadow);
+  }
+
+  /* ---------- Buttons (All Gold / Glass, Pressed = Dark Gold) ---------- */
+  .btn {
+    width: 100%;
+    min-height: 52px;
+    border-radius: 18px;
+    padding: 0 20px;
+    font-size: 15.5px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    border: 1px solid var(--btn-sec-brd);
+    background: var(--btn-sec-bg);
+    color: var(--gold-txt);
+    box-shadow: var(--btn-sec-shadow);
+    transition: transform 0.14s ease, background 0.16s ease, box-shadow 0.16s ease, color 0.16s ease;
+  }
+  .btn:active {
+    transform: scale(0.97);
+    background: var(--btn-sec-active);
+    color: var(--btn-sec-active-ink);
+    border-color: rgba(166, 118, 27, 0.72);
+    box-shadow: inset 0 2px 6px rgba(62, 43, 5, 0.28);
+  }
+  .btn-gold {
+    background: var(--btn-gold-bg);
+    color: var(--btn-gold-ink);
+    border-color: var(--btn-gold-brd);
+    box-shadow: var(--btn-gold-shadow);
+  }
+  .btn-gold:active {
+    background: var(--btn-gold-active);
+    color: var(--btn-gold-ink);
+    border-color: rgba(166, 118, 27, 0.78);
+    box-shadow: inset 0 2px 7px rgba(62, 43, 5, 0.36);
+  }
+  .btn[disabled] {
+    opacity: 0.48;
+    pointer-events: none;
+  }
+
+  .mini-btn {
+    border: 1px solid var(--btn-sec-brd);
+    background: var(--btn-sec-bg);
+    color: var(--gold-txt);
+    border-radius: 14px;
+    min-height: 42px;
+    padding: 0 13px;
+    font-size: 13px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    box-shadow: var(--btn-sec-shadow);
+    transition: transform 0.14s ease, background 0.16s ease, color 0.16s ease;
+  }
+  .mini-btn:active {
+    transform: scale(0.96);
+    background: var(--btn-sec-active);
+    color: var(--btn-sec-active-ink);
+    border-color: rgba(166, 118, 27, 0.72);
+  }
+  .mini-btn.gold {
+    background: var(--btn-gold-bg);
+    color: var(--btn-gold-ink);
+    border-color: var(--btn-gold-brd);
+    box-shadow: var(--btn-gold-shadow);
+  }
+  .mini-btn.gold:active {
+    background: var(--btn-gold-active);
+    color: var(--btn-gold-ink);
+  }
+
+  /* ---------- Screen 1: Home (Central Big Golden Scan Button) ---------- */
+  .scan-hero-card {
+    padding: 30px 20px 22px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .scan-orb-stage {
+    position: relative;
+    width: 196px;
+    height: 196px;
+    display: grid;
+    place-items: center;
+    margin: 4px auto 18px;
+  }
+  .scan-orb-ring {
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1.5px solid rgba(201, 150, 46, 0.28);
+    background: radial-gradient(circle, rgba(233, 190, 90, 0.20) 0%, rgba(233, 190, 90, 0.03) 70%, transparent 100%);
+    animation: pulseGold 3.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+  .scan-orb-ring.r2 {
+    inset: 14px;
+    border-style: dashed;
+    border-color: rgba(201, 150, 46, 0.38);
+    animation-delay: -1.4s;
+  }
+  @keyframes pulseGold {
+    0%, 100% { transform: scale(0.985); opacity: 0.75; }
+    50% { transform: scale(1.03); opacity: 1; }
+  }
+
+  .scan-main-btn {
+    position: relative;
+    z-index: 2;
+    width: 146px;
+    height: 146px;
+    border-radius: 50%;
+    border: 2px solid rgba(255, 255, 255, 0.65);
+    background: linear-gradient(160deg, #E9BE5A, #C9962E);
+    color: #241a02;
+    box-shadow:
+      inset 0 2px 2px rgba(255, 255, 255, 0.68),
+      0 20px 40px -10px rgba(201, 150, 46, 0.72);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0;
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease, box-shadow 0.16s ease;
+  }
+  .scan-main-btn span {
+    font-size: 16.5px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .scan-main-btn:active {
+    transform: scale(0.94);
+    background: linear-gradient(160deg, #CFA13E, #A6761B);
+    box-shadow:
+      inset 0 3px 8px rgba(62, 43, 5, 0.38),
+      0 10px 22px -10px rgba(166, 118, 27, 0.65);
+  }
+
+  .scan-sub-caption {
+    margin: 0 0 16px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+
+  /* Result Card */
+  .result-card {
+    margin-top: 16px;
+    padding: 18px;
+  }
+  .result-card[hidden] {
+    display: none !important;
+  }
+  .result-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .gold-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--gold-txt);
+    background: rgba(201, 150, 46, 0.15);
+    border: 1px solid rgba(201, 150, 46, 0.34);
+  }
+  .meta-time {
+    font-size: 11.5px;
+    color: var(--ink-3);
+    font-family: "IBM Plex Mono", monospace;
+    direction: ltr;
+  }
+  .result-value {
+    padding: 13px 14px;
+    border-radius: 16px;
+    background: var(--input-bg);
+    border: 1px solid var(--input-brd);
+    font-size: 14px;
+    line-height: 1.65;
+    color: var(--ink);
+    word-break: break-word;
+    margin-bottom: 12px;
+  }
+  .action-row {
+    display: flex;
+    gap: 8px;
+  }
+  .action-row > * {
+    flex: 1;
+  }
+
+  /* ---------- Screen 2: Generate QR ---------- */
+  .gen-card {
+    padding: 18px;
+  }
+  .input-box {
+    position: relative;
+    border-radius: 18px;
+    background: var(--input-bg);
+    border: 1px solid var(--input-brd);
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  }
+  .input-box:focus-within {
+    border-color: #C9962E;
+    box-shadow: 0 0 0 3px rgba(201, 150, 46, 0.16);
+  }
+  .input-box textarea {
+    width: 100%;
+    min-height: 92px;
+    max-height: 160px;
+    resize: none;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 15px;
+    line-height: 1.65;
+    padding-inline-end: 30px;
+  }
+  .input-box textarea::placeholder {
+    color: var(--ink-3);
+  }
+  .clear-input-btn {
+    position: absolute;
+    top: 10px;
+    inset-inline-end: 10px;
+    width: 28px;
+    height: 28px;
+    min-height: 28px;
+    border-radius: 9px;
+    border: 1px solid var(--btn-sec-brd);
+    background: var(--btn-sec-bg);
+    color: var(--gold-ic);
+    display: grid;
+    place-items: center;
+    padding: 0;
+  }
+  .clear-input-btn[hidden] {
+    display: none !important;
+  }
+  .clear-input-btn:active {
+    background: var(--btn-sec-active);
+    color: var(--btn-sec-active-ink);
+  }
+
+  .qr-output-card {
+    margin-top: 16px;
+    padding: 20px 18px 18px;
+    text-align: center;
+  }
+  .qr-output-card[hidden] {
+    display: none !important;
+  }
+  .qr-frame {
+    width: 216px;
+    height: 216px;
+    margin: 0 auto 12px;
+    padding: 14px;
+    border-radius: 24px;
+    background: #ffffff;
+    border: 1.5px solid rgba(201, 150, 46, 0.42);
+    box-shadow: 0 16px 34px -16px rgba(140, 100, 18, 0.35);
+    display: grid;
+    place-items: center;
+  }
+  .qr-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    image-rendering: pixelated;
+  }
+  .qr-caption {
+    margin: 0 auto 14px;
+    max-width: 280px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    word-break: break-word;
+  }
+  .qr-actions-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .qr-actions-grid .full {
+    grid-column: 1 / -1;
+  }
+
+  /* ---------- Screen 3: History ---------- */
+  .filter-pills {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 5px;
+    padding: 5px;
+    border-radius: 999px;
+    margin-bottom: 14px;
+  }
+  .filter-pills button {
+    border: 0;
+    border-radius: 999px;
+    min-height: 38px;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 13px;
+    font-weight: 600;
+    transition: background 0.2s ease, color 0.2s ease, transform 0.14s ease;
+  }
+  .filter-pills button.sel {
+    background: var(--btn-gold-bg);
+    color: var(--btn-gold-ink);
+    font-weight: 700;
+    box-shadow: 0 6px 16px -6px rgba(201, 150, 46, 0.65);
+  }
+  .filter-pills button:active {
+    transform: scale(0.96);
+    background: var(--btn-gold-active);
+    color: var(--btn-gold-ink);
+  }
+
+  .history-list {
+    display: grid;
+    gap: 10px;
+  }
+  .hist-card {
+    padding: 14px 15px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .hist-ic {
+    width: 42px;
+    height: 42px;
+    border-radius: 14px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    color: var(--gold-ic);
+    background: rgba(201, 150, 46, 0.14);
+    border: 1px solid rgba(201, 150, 46, 0.32);
+  }
+  .hist-body {
+    flex: 1;
+    min-width: 0;
+  }
+  .hist-text {
+    display: block;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hist-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 3px;
+    font-size: 11.5px;
+    color: var(--ink-2);
+  }
+  .hist-actions {
+    display: flex;
+    gap: 6px;
+    flex: none;
+  }
+  .hist-btn {
+    width: 36px;
+    height: 36px;
+    min-height: 36px;
+    border-radius: 11px;
+    border: 1px solid var(--btn-sec-brd);
+    background: var(--btn-sec-bg);
+    color: var(--gold-ic);
+    display: grid;
+    place-items: center;
+    padding: 0;
+    transition: transform 0.14s ease, background 0.16s ease, color 0.16s ease;
+  }
+  .hist-btn:active {
+    transform: scale(0.93);
+    background: var(--btn-sec-active);
+    color: var(--btn-sec-active-ink);
+  }
+
+  .empty-box {
+    padding: 44px 22px;
+    text-align: center;
+  }
+  .empty-ic {
+    width: 64px;
+    height: 64px;
+    margin: 0 auto 14px;
+    border-radius: 20px;
+    display: grid;
+    place-items: center;
+    color: var(--gold-ic);
+    background: rgba(201, 150, 46, 0.13);
+    border: 1px dashed rgba(201, 150, 46, 0.38);
+  }
+  .empty-box b {
+    display: block;
+    font-size: 17px;
+    margin-bottom: 5px;
+    color: var(--ink);
+  }
+  .empty-box p {
+    margin: 0;
+    font-size: 12.5px;
+    color: var(--ink-2);
+  }
+
+  /* ---------- Screen 4: Settings ---------- */
+  .settings-card {
+    padding: 2px 0;
+    overflow: hidden;
+  }
+  .setrow {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 18px 16px;
+    width: 100%;
+    background: none;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    color: var(--ink);
+    font: inherit;
+    text-align: start;
+    transition: background 0.16s ease;
+  }
+  .setrow:last-child {
+    border-bottom: 0;
+  }
+  .setrow:active {
+    background: rgba(201, 150, 46, 0.22);
+  }
+  .setrow .sic3 {
+    width: 40px;
+    height: 40px;
+    border-radius: 13px;
+    flex: none;
+    display: grid;
+    place-items: center;
+    color: var(--gold-ic);
+    background: rgba(201, 150, 46, 0.14);
+    border: 1px solid rgba(201, 150, 46, 0.32);
+  }
+  .setrow .scopy {
+    flex: 1;
+    min-width: 0;
+  }
+  .setrow b {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .setrow span.sub {
+    display: block;
+    font-size: 12px;
+    color: var(--ink-2);
+    margin-top: 2px;
+  }
+
+  .switch {
+    margin-inline-start: auto;
+    flex: none;
+    width: 52px;
+    height: 31px;
+    border-radius: 999px;
+    background: var(--track);
+    border: 1px solid rgba(201, 150, 46, 0.28);
+    position: relative;
+    transition: background 0.28s ease, border-color 0.28s ease;
+  }
+  .switch i {
+    position: absolute;
+    top: 3px;
+    inset-inline-start: 3px;
+    width: 23px;
+    height: 23px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 2px 6px rgba(36, 27, 11, 0.28);
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .switch.on {
+    background: linear-gradient(150deg, #E9BE5A, #C9962E);
+    border-color: transparent;
+  }
+  .switch.on i {
+    transform: translateX(-21px);
+  }
+
+  .about-card {
+    margin-top: 14px;
+    padding: 15px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .about-icon-wrap {
+    width: 50px;
+    height: 50px;
+    border-radius: 13px;
+    background: #ffffff;
+    border: 1px solid rgba(201, 150, 46, 0.35);
+    overflow: hidden;
+    flex: none;
+    display: grid;
+    place-items: center;
+  }
+  .about-icon-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+  .about-card b {
+    display: block;
+    font-size: 15.5px;
+    color: var(--gold-txt);
+  }
+  .about-card span {
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+
+  .ota-prog {
+    display: block;
+    height: 5px;
+    border-radius: 999px;
+    background: var(--track);
+    margin-top: 7px;
+    overflow: hidden;
+  }
+  .ota-prog[hidden] {
+    display: none !important;
+  }
+  .ota-prog i {
+    display: block;
+    height: 100%;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #E9BE5A, #C9962E);
+    transition: width 0.22s ease;
+  }
+
+  .ota-pill-tag {
+    margin-inline-start: auto;
+    flex: none;
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--gold-txt);
+    background: rgba(201, 150, 46, 0.14);
+    border: 1px solid rgba(201, 150, 46, 0.34);
+  }
+  .ota-pill-tag.ready {
+    color: #241a02;
+    background: linear-gradient(160deg, #E9BE5A, #C9962E);
+    border-color: rgba(255, 255, 255, 0.52);
+  }
+
+  /* ---------- شارة التحديث الفوري (OTA) العائمة ---------- */
+  .ota-banner {
+    position: absolute;
+    bottom: 84px;
+    left: 16px;
+    right: 16px;
+    z-index: 35;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 10px 9px 14px;
+    border-radius: 999px;
+    background: var(--bar-bg);
+    border: 1px solid var(--bar-brd);
+    backdrop-filter: blur(24px) saturate(170%);
+    -webkit-backdrop-filter: blur(24px) saturate(170%);
+    box-shadow: var(--bar-shadow);
+    animation: pageIn 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .ota-banner[hidden] {
+    display: none !important;
+  }
+  .ota-banner-info {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+  }
+  .ota-banner-dot {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    flex: none;
+    display: grid;
+    place-items: center;
+    color: #241a02;
+    background: linear-gradient(160deg, #E9BE5A, #C9962E);
+  }
+  .ota-banner-copy {
+    min-width: 0;
+  }
+  .ota-banner-copy b {
+    display: block;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ota-banner-copy span {
+    display: block;
+    font-size: 11px;
+    color: var(--ink-2);
+  }
+  .ota-apply-btn {
+    flex: none;
+    border-radius: 999px;
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 12.5px;
+    font-weight: 700;
+    border: 1px solid var(--btn-gold-brd);
+    background: var(--btn-gold-bg);
+    color: var(--btn-gold-ink);
+    box-shadow: var(--btn-gold-shadow);
+    transition: transform 0.14s ease, background 0.16s ease;
+  }
+  .ota-apply-btn:active {
+    transform: scale(0.95);
+    background: var(--btn-gold-active);
+  }
+
+  /* ---------- Floating Pill-Shaped Golden Bottom Tab Bar ---------- */
+  .tabbar {
+    position: absolute;
+    bottom: 15px;
+    left: 16px;
+    right: 16px;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+    padding: 6px;
+    border-radius: 999px;
+    background: var(--bar-bg);
+    border: 1px solid var(--bar-brd);
+    backdrop-filter: blur(26px) saturate(170%);
+    -webkit-backdrop-filter: blur(26px) saturate(170%);
+    box-shadow: var(--bar-shadow);
+  }
+  .tabbar button {
+    border: 0;
+    background: transparent;
+    color: var(--gold-txt);
+    border-radius: 999px;
+    min-height: 52px;
+    padding: 5px 4px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 11.5px;
+    font-weight: 600;
+    transition: color 0.22s ease, background 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.24s ease;
+  }
+  .tabbar button.sel {
+    color: #241a02;
+    font-weight: 700;
+    background: linear-gradient(160deg, #E9BE5A, #C9962E);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.58),
+      0 10px 22px -7px rgba(201, 150, 46, 0.75);
+  }
+  .tabbar button:not(.sel):active {
+    transform: scale(0.94);
+    background: rgba(201, 150, 46, 0.26);
+    color: var(--ink);
+  }
+  .tabbar button.sel:active {
+    transform: scale(0.95);
+    background: linear-gradient(160deg, #CFA13E, #A6761B);
+  }
+
+  /* ---------- Modal Sheets (Scanner & History QR Preview) ---------- */
+  .sheet-veil {
+    position: absolute;
+    inset: 0;
+    z-index: 50;
+    background: rgba(10, 8, 4, 0.58);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s ease;
+  }
+  .sheet-veil.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .sheet {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    z-index: 51;
+    border-radius: 30px;
+    padding: 12px 18px 20px;
+    background: var(--sheet-bg);
+    border: 1px solid var(--bar-brd);
+    box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.42);
+    display: none;
+  }
+  .sheet.open {
+    display: block;
+    animation: sheetUp 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes sheetUp {
+    from { transform: translateY(44px); opacity: 0.35; }
+  }
+  .sheet .grab {
+    width: 40px;
+    height: 4px;
+    border-radius: 999px;
+    background: rgba(201, 150, 46, 0.38);
+    margin: 2px auto 14px;
+  }
+  .sheet h3 {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    text-align: center;
+  }
+  .sheet p.sheet-sub {
+    margin: 4px 0 14px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+    text-align: center;
+  }
+
+  .camera-box {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    max-height: 250px;
+    margin: 0 auto 14px;
+    border-radius: 22px;
+    overflow: hidden;
+    background: #0D1117;
+    border: 1.5px solid rgba(233, 190, 90, 0.45);
+    display: grid;
+    place-items: center;
+  }
+  .camera-box video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+  .scan-frame-overlay {
+    position: absolute;
+    inset: 24px;
+    pointer-events: none;
+  }
+  .scan-corner {
+    position: absolute;
+    width: 28px;
+    height: 28px;
+    border-color: #E9BE5A;
+    border-style: solid;
+    border-width: 0;
+  }
+  .scan-corner.tl { top: 0; left: 0; border-top-width: 4px; border-left-width: 4px; border-top-left-radius: 10px; }
+  .scan-corner.tr { top: 0; right: 0; border-top-width: 4px; border-right-width: 4px; border-top-right-radius: 10px; }
+  .scan-corner.bl { bottom: 0; left: 0; border-bottom-width: 4px; border-left-width: 4px; border-bottom-left-radius: 10px; }
+  .scan-corner.br { bottom: 0; right: 0; border-bottom-width: 4px; border-right-width: 4px; border-bottom-right-radius: 10px; }
+  .scan-beam {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #E9BE5A, #C9962E, #E9BE5A, transparent);
+    box-shadow: 0 0 12px 2px rgba(233, 190, 90, 0.85);
+    animation: scanBeam 2.2s ease-in-out infinite;
+  }
+  @keyframes scanBeam {
+    0%, 100% { top: 12%; }
+    50% { top: 86%; }
+  }
+  .camera-fallback {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 18px;
+    text-align: center;
+    color: #E9BE5A;
+    font-size: 13px;
+    background: rgba(13, 17, 23, 0.88);
+  }
+  .camera-fallback[hidden] {
+    display: none !important;
+  }
+
+  /* ---------- Toast ---------- */
+  .toast {
+    position: absolute;
+    top: 64px;
+    left: 50%;
+    transform: translate(-50%, -14px);
+    z-index: 65;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 600;
+    background: var(--toast-bg);
+    border: 1px solid var(--bar-brd);
+    color: var(--ink);
+    white-space: nowrap;
+    backdrop-filter: blur(22px);
+    -webkit-backdrop-filter: blur(22px);
+    box-shadow: var(--bar-shadow);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.28s ease, transform 0.28s ease;
+  }
+  .toast.show {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  .toast svg {
+    color: var(--gold-ic);
+    flex: none;
+  }
+
+  /* ---------- Responsive Mobile & Native Android Fullscreen ---------- */
+  @media (max-width: 480px) {
+    .ambient, .island, .statusbar { display: none; }
+    .layout { padding: 0; }
+    .stage { max-width: none; height: 100dvh; }
+    .phone { padding: 0; border-radius: 0; background: none; box-shadow: none; height: 100%; }
+    .screen { border-radius: 0; height: 100%; min-height: 0; }
+    .topbar { padding-top: calc(12px + env(safe-area-inset-top)); }
+    .tabbar { bottom: calc(12px + env(safe-area-inset-bottom)); }
+  }
+
+  html.native-app, html.native-app body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #f7f5f0;
+  }
+  html.native-app body.outer-dark {
+    background: #0D1117;
+  }
+  html.native-app .ambient,
+  html.native-app .island,
+  html.native-app .statusbar {
+    display: none;
+  }
+  html.native-app .layout {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    margin: 0;
+  }
+  html.native-app .stage {
+    display: block;
+    width: 100%;
+    max-width: none;
+    height: 100%;
+  }
+  html.native-app .phone {
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  html.native-app .screen {
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    border-radius: 0;
+  }
+  html.native-app .topbar {
+    padding-top: calc(12px + env(safe-area-inset-top));
+  }
+  html.native-app .tabbar {
+    bottom: calc(14px + env(safe-area-inset-bottom));
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.001s !important;
+      transition-duration: 0.001s !important;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="ambient" aria-hidden="true"></div>
+
+<main class="layout">
+  <section class="stage" aria-label="واجهة تطبيق QRMaster">
+    <div class="phone">
+      <div class="screen" id="screen">
+        <div class="screen-bg" aria-hidden="true"></div>
+        <div class="island" aria-hidden="true"></div>
+
+        <!-- Status Bar (Desktop Preview Frame) -->
+        <div class="statusbar" aria-hidden="true">
+          <span id="clock">12:00</span>
+          <span class="sic">
+            <svg width="15" height="11" viewBox="0 0 16 12" fill="currentColor"><rect x="0.5" y="7.5" width="2.5" height="4" rx="0.8"/><rect x="4.3" y="5.3" width="2.5" height="6.2" rx="0.8"/><rect x="8.1" y="3" width="2.5" height="8.5" rx="0.8"/><rect x="11.9" y="0.6" width="2.5" height="10.9" rx="0.8"/></svg>
+            <svg width="22" height="11" viewBox="0 0 25 12" fill="none"><rect x="0.6" y="0.8" width="20.5" height="10.4" rx="3" stroke="currentColor" stroke-width="1.2"/><rect x="2.4" y="2.6" width="16.9" height="6.8" rx="1.6" fill="currentColor"/><path d="M22.6 4.2v3.6a1.6 1.6 0 0 0 0-3.6Z" fill="currentColor"/></svg>
+          </span>
+        </div>
+
+        <!-- Top App Bar: App Icon (Uncropped) + App Name -->
+        <header class="topbar">
+          <div class="brand">
+            <div class="brand-icon-wrap">
+              <img src="icon.jpg" alt="أيقونة QRMaster" class="brand-icon" />
+            </div>
+            <div class="brand-copy">
+              <h1 class="brand-title">QRMaster</h1>
+              <span class="brand-sub">ماسح ومولّد الرموز</span>
+            </div>
+          </div>
+          <button class="iconbtn" id="btnQuickTheme" type="button" aria-label="تبديل المظهر">
+            <svg id="quickThemeIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+          </button>
+        </header>
+
+        <!-- Toast -->
+        <div class="toast" id="toast" role="status" aria-live="polite">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+          <span id="toastText">تم</span>
+        </div>
+
+        <!-- Pages -->
+        <div class="pages">
+          <!-- ===== 1. الصفحة الرئيسية (المسح) ===== -->
+          <section class="page active" id="page-home" aria-label="الرئيسية">
+            <div class="page-head">
+              <div>
+                <h2>مسح الرمز</h2>
+                <p>اضغط على الزر لبدء المسح الفوري</p>
+              </div>
+            </div>
+
+            <div class="glass scan-hero-card">
+              <div class="scan-orb-stage">
+                <span class="scan-orb-ring" aria-hidden="true"></span>
+                <span class="scan-orb-ring r2" aria-hidden="true"></span>
+                <button class="scan-main-btn btn-gold-sound" id="btnScanNow" type="button">
+                  <svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 7V5a2 2 0 0 1 2-2h2"/>
+                    <path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+                    <path d="M21 17v2a2 2 0 0 1-2 2h-2"/>
+                    <path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+                    <rect x="7" y="7" width="3.5" height="3.5" rx="0.6"/>
+                    <rect x="13.5" y="7" width="3.5" height="3.5" rx="0.6"/>
+                    <rect x="7" y="13.5" width="3.5" height="3.5" rx="0.6"/>
+                    <path d="M13.5 14h3.5v3h-3.5z"/>
+                    <path d="M4 12h16"/>
+                  </svg>
+                  <span>مسح الآن</span>
+                </button>
+              </div>
+              <p class="scan-sub-caption">يدعم الروابط والنصوص بجميع اللغات</p>
+              <input type="file" id="scanImageInput" accept="image/*" hidden />
+              <button class="btn" id="btnScanFromImage" type="button">
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                مسح من صورة
+              </button>
+            </div>
+
+            <!-- بطاقة نتيجة المسح -->
+            <div class="glass result-card" id="scanResultCard" hidden>
+              <div class="result-top">
+                <span class="gold-pill" id="scanResultBadge">نتيجة المسح</span>
+                <span class="meta-time" id="scanResultTime"></span>
+              </div>
+              <div class="result-value selectable-text" id="scanResultText"></div>
+              <div class="action-row">
+                <button class="mini-btn gold btn-gold-sound" id="btnOpenScannedUrl" type="button" hidden>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><path d="M15 3h6v6"/><path d="M10 14 21 3"/></svg>
+                  فتح الرابط
+                </button>
+                <button class="mini-btn" id="btnCopyScanned" type="button">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  نسخ
+                </button>
+                <button class="mini-btn" id="btnShareScanned" type="button">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+                  مشاركة
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===== 2. شاشة توليد رمز QR ===== -->
+          <section class="page" id="page-generate" aria-label="توليد رمز QR">
+            <div class="page-head">
+              <div>
+                <h2>توليد رمز QR</h2>
+                <p>أدخل نصًا أو رابطًا لإنشاء الرمز فورًا</p>
+              </div>
+            </div>
+
+            <div class="glass gen-card">
+              <div class="input-box">
+                <textarea id="qrInput" placeholder="اكتب النص أو الصق الرابط هنا..." aria-label="محتوى رمز QR"></textarea>
+                <button class="clear-input-btn soft-sound" id="btnClearInput" type="button" hidden aria-label="مسح النص">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+                </button>
+              </div>
+              <button class="btn btn-gold btn-gold-sound" id="btnGenerateQr" type="button">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="3" width="7" height="7" rx="1.2"/>
+                  <rect x="14" y="3" width="7" height="7" rx="1.2"/>
+                  <rect x="3" y="14" width="7" height="7" rx="1.2"/>
+                  <path d="M14 14h3v3h-3zM18 18h3v3h-3zM14 19h2M19 14v2"/>
+                </svg>
+                توليد الرمز
+              </button>
+            </div>
+
+            <div class="glass qr-output-card" id="qrOutputCard" hidden>
+              <div class="qr-frame">
+                <img id="generatedQrImg" alt="رمز QR المنشأ" />
+              </div>
+              <p class="qr-caption selectable-text" id="generatedQrCaption"></p>
+              <div class="qr-actions-grid">
+                <button class="btn btn-gold btn-gold-sound full" id="btnSaveQr" type="button">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>
+                  حفظ الصورة
+                </button>
+                <button class="mini-btn" id="btnShareGenerated" type="button">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+                  مشاركة
+                </button>
+                <button class="mini-btn" id="btnCopyGenerated" type="button">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                  نسخ
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- ===== 3. شاشة السجل ===== -->
+          <section class="page" id="page-history" aria-label="السجل">
+            <div class="page-head">
+              <div>
+                <h2>السجل</h2>
+                <p id="historyCountLabel">الرموز المحفوظة محليًا</p>
+              </div>
+              <button class="mini-btn soft-sound" id="btnClearAllHistory" type="button" hidden>
+                مسح الكل
+              </button>
+            </div>
+
+            <div class="glass-soft filter-pills" id="historyFilterBar" role="tablist" aria-label="تصفية السجل">
+              <button type="button" class="sel soft-sound" data-filter="all">الكل</button>
+              <button type="button" class="soft-sound" data-filter="scan">الممسوحة</button>
+              <button type="button" class="soft-sound" data-filter="generate">المنشأة</button>
+            </div>
+
+            <div class="history-list" id="historyList"></div>
+
+            <div class="glass empty-box" id="historyEmpty">
+              <div class="empty-ic" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+              </div>
+              <b>السجل فارغ</b>
+              <p>ستظهر الرموز الممسوحة والمنشأة هنا</p>
+            </div>
+          </section>
+
+          <!-- ===== 4. شاشة الإعدادات ===== -->
+          <section class="page" id="page-settings" aria-label="الإعدادات">
+            <div class="page-head">
+              <div>
+                <h2>الإعدادات</h2>
+                <p>تخصيص المظهر والصوت والسجل</p>
+              </div>
+            </div>
+
+            <div class="glass settings-card">
+              <button class="setrow" type="button" id="btnThemeRow" role="switch" aria-checked="false">
+                <span class="sic3">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>
+                </span>
+                <span class="scopy">
+                  <b>المظهر</b>
+                  <span class="sub" id="themeStateLabel">فاتح</span>
+                </span>
+                <span class="switch" id="themeSwitch" aria-hidden="true"><i></i></span>
+              </button>
+
+              <button class="setrow" type="button" id="btnSoundRow" role="switch" aria-checked="true">
+                <span class="sic3">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.6 5.4a9 9 0 0 1 0 13.2"/></svg>
+                </span>
+                <span class="scopy">
+                  <b>صوت النقر</b>
+                  <span class="sub" id="soundStateLabel">مفعّل</span>
+                </span>
+                <span class="switch on" id="soundSwitch" aria-hidden="true"><i></i></span>
+              </button>
+
+              <button class="setrow" type="button" id="btnAutoHistoryRow" role="switch" aria-checked="true">
+                <span class="sic3">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                </span>
+                <span class="scopy">
+                  <b>الحفظ التلقائي في السجل</b>
+                  <span class="sub" id="autoHistoryLabel">مفعّل</span>
+                </span>
+                <span class="switch on" id="autoHistorySwitch" aria-hidden="true"><i></i></span>
+              </button>
+
+              <button class="setrow" type="button" id="btnOtaUpdateRow">
+                <span class="sic3">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 1-15.4 6.4L3 16"/><path d="M3 21v-5h5"/><path d="M3 12a9 9 0 0 1 15.4-6.4L21 8"/><path d="M21 3v5h-5"/></svg>
+                </span>
+                <span class="scopy">
+                  <b>تحديث التطبيق</b>
+                  <span class="sub" id="otaStatusSub">الإصدار 2.0.0 · التحقق من التحديثات</span>
+                  <span class="ota-prog" id="otaProgressWrap" hidden><i id="otaProgressBar"></i></span>
+                </span>
+                <span class="ota-pill-tag" id="otaBadgeTag">فحص</span>
+              </button>
+
+              <button class="setrow" type="button" id="btnSettingsClearHistory">
+                <span class="sic3">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>
+                </span>
+                <span class="scopy">
+                  <b>مسح السجل</b>
+                  <span class="sub">حذف جميع العناصر المحفوظة</span>
+                </span>
+              </button>
+            </div>
+
+            <div class="glass about-card">
+              <div class="about-icon-wrap">
+                <img src="icon.jpg" alt="أيقونة QRMaster" />
+              </div>
+              <div>
+                <b>QRMaster</b>
+                <span id="aboutVersionText">الإصدار 2.0.0 · ماسح ومولّد رموز QR</span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- ===== شارة التحديث الفوري داخل التطبيق (OTA) ===== -->
+        <div class="ota-banner" id="otaBanner" hidden role="region" aria-label="تحديث متاح">
+          <div class="ota-banner-info">
+            <span class="ota-banner-dot" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+            </span>
+            <div class="ota-banner-copy">
+              <b id="otaBannerTitle">تحديث جديد جاهز</b>
+              <span id="otaBannerSub">يُطبَّق فورًا دون إعادة تثبيت</span>
+            </div>
+          </div>
+          <button type="button" class="ota-apply-btn btn-gold-sound" id="btnApplyOtaNow">تحديث الآن</button>
+        </div>
+
+        <!-- ===== شريط التبويبات الذهبي العائم (حبة دواء) ===== -->
+        <nav class="tabbar" id="tabbar" aria-label="التنقل الرئيسي">
+          <button type="button" class="sel" data-tab="page-home">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+              <path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+              <path d="M4 12h16"/>
+            </svg>
+            <span>الرئيسية</span>
+          </button>
+          <button type="button" data-tab="page-generate">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1.2"/>
+              <rect x="14" y="3" width="7" height="7" rx="1.2"/>
+              <rect x="3" y="14" width="7" height="7" rx="1.2"/>
+              <path d="M14 14h3v3h-3zM18 18h3v3h-3z"/>
+            </svg>
+            <span>التوليد</span>
+          </button>
+          <button type="button" data-tab="page-history">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 7v5l3 2"/>
+            </svg>
+            <span>السجل</span>
+          </button>
+          <button type="button" data-tab="page-settings">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+            </svg>
+            <span>الإعدادات</span>
+          </button>
+        </nav>
+
+        <!-- ===== نافذة المسح بالكاميرا ===== -->
+        <div class="sheet-veil" id="scannerVeil"></div>
+        <div class="sheet" id="scannerSheet" role="dialog" aria-modal="true" aria-labelledby="scannerSheetTitle">
+          <div class="grab"></div>
+          <h3 id="scannerSheetTitle">مسح رمز QR</h3>
+          <p class="sheet-sub">ضع الرمز داخل الإطار الذهبي</p>
+          <div class="camera-box">
+            <video id="scannerVideo" playsinline muted></video>
+            <div class="scan-frame-overlay" aria-hidden="true">
+              <span class="scan-corner tl"></span>
+              <span class="scan-corner tr"></span>
+              <span class="scan-corner bl"></span>
+              <span class="scan-corner br"></span>
+              <span class="scan-beam"></span>
+            </div>
+            <div class="camera-fallback" id="cameraFallback" hidden>
+              <span id="cameraFallbackMsg">الكاميرا غير متاحة؛ يمكنك اختيار صورة للرمز</span>
+            </div>
+          </div>
+          <div class="action-row">
+            <button class="mini-btn gold btn-gold-sound" id="btnSheetPickImage" type="button">اختيار صورة</button>
+            <button class="mini-btn soft-sound" id="btnCloseScanner" type="button">إغلاق</button>
+          </div>
+        </div>
+
+        <!-- ===== نافذة معاينة رمز من السجل ===== -->
+        <div class="sheet-veil" id="previewVeil"></div>
+        <div class="sheet" id="previewSheet" role="dialog" aria-modal="true" aria-labelledby="previewSheetTitle">
+          <div class="grab"></div>
+          <h3 id="previewSheetTitle">معاينة الرمز</h3>
+          <p class="sheet-sub" id="previewSheetSub"></p>
+          <div class="qr-frame" style="width:196px;height:196px">
+            <img id="previewSheetImg" alt="معاينة رمز QR" />
+          </div>
+          <div class="action-row" style="margin-top:14px">
+            <button class="mini-btn gold btn-gold-sound" id="btnPreviewSave" type="button">حفظ</button>
+            <button class="mini-btn" id="btnPreviewCopy" type="button">نسخ</button>
+            <button class="mini-btn soft-sound" id="btnPreviewClose" type="button">إغلاق</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+</main>
+
+<script src="vendor/qr.min.js"></script>
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  var STORAGE_KEYS = {
+    theme: "qrmaster.theme.v2",
+    sound: "qrmaster.sound.v2",
+    autoHistory: "qrmaster.autohistory.v2",
+    history: "qrmaster.history.v2"
+  };
+
+  /* ---------- الساعة في شريط المعاينة ---------- */
+  function tickClock() {
+    var d = new Date();
+    var h = d.getHours();
+    var m = d.getMinutes();
+    var el = $("#clock");
+    if (el) el.textContent = (h < 10 ? "0" : "") + h + ":" + (m < 10 ? "0" : "") + m;
+  }
+  tickClock();
+  setInterval(tickClock, 30000);
+
+  /* ---------- الإشعار المصغّر (Toast) ---------- */
+  var toastTimer = null;
+  function showToast(msg) {
+    $("#toastText").textContent = msg;
+    $("#toast").classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      $("#toast").classList.remove("show");
+    }, 2400);
+  }
+
+  /* ---------- محرك صوت النقر المطابق لتطبيق GitBuild ---------- */
+  var soundOn = localStorage.getItem(STORAGE_KEYS.sound) !== "off";
+  var audioCtx = null;
+  var noiseBuf = null;
+
+  function ensureAudio() {
+    if (audioCtx) {
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      return true;
+    }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try {
+      audioCtx = new AC();
+      var len = Math.ceil(audioCtx.sampleRate * 0.05);
+      noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      var d = noiseBuf.getChannelData(0);
+      for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+      return true;
+    } catch (err) {
+      return false;
+    }
+  }
+
+  function clickVoice(o) {
+    var t = audioCtx.currentTime;
+    var src = audioCtx.createBufferSource();
+    src.buffer = noiseBuf;
+    var hp = audioCtx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = o.hp;
+    var bp = audioCtx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.value = o.center + (o.jitter ? (Math.random() * 70 - 35) : 0);
+    bp.Q.value = o.q;
+    var ng = audioCtx.createGain();
+    ng.gain.setValueAtTime(o.nGain, t);
+    ng.gain.exponentialRampToValueAtTime(0.0001, t + o.decay);
+    src.connect(hp);
+    hp.connect(bp);
+    bp.connect(ng);
+    ng.connect(audioCtx.destination);
+    src.start(t);
+    src.stop(t + o.noise);
+
+    var osc = audioCtx.createOscillator();
+    var og = audioCtx.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(o.center, t);
+    osc.frequency.exponentialRampToValueAtTime(o.center * 0.68, t + 0.028);
+    og.gain.setValueAtTime(o.oGain, t);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + o.oDecay);
+    osc.connect(og);
+    og.connect(audioCtx.destination);
+    osc.start(t);
+    osc.stop(t + o.stop);
+  }
+
+  function playClick(kind) {
+    if (!soundOn || !ensureAudio()) return;
+    if (kind === "go") {
+      clickVoice({ center: 1520, q: 0.7, hp: 700, nGain: 0.42, noise: 0.016, decay: 0.05, oGain: 0.2, oDecay: 0.055, stop: 0.09 });
+    } else if (kind === "soft") {
+      clickVoice({ center: 2280, q: 1.1, hp: 1200, nGain: 0.26, noise: 0.012, decay: 0.036, oGain: 0.11, oDecay: 0.04, stop: 0.07 });
+    } else {
+      clickVoice({ center: 1880, q: 1.1, hp: 1200, nGain: 0.34, noise: 0.012, decay: 0.036, oGain: 0.15, oDecay: 0.04, stop: 0.07, jitter: true });
+    }
+  }
+
+  document.addEventListener("pointerdown", function (e) {
+    var t = e.target && e.target.closest ? e.target.closest("button, [role='button']") : null;
+    if (!t || t.disabled) return;
+    var kind = "tap";
+    if (t.closest(".tabbar") || t.classList.contains("soft-sound")) kind = "soft";
+    else if (t.classList.contains("btn-gold") || t.classList.contains("btn-gold-sound")) kind = "go";
+    playClick(kind);
+  }, true);
+
+  /* ---------- إدارة المظهر (فاتح افتراضيًا / داكن #0D1117) ---------- */
+  var screenEl = $("#screen");
+  var isDark = localStorage.getItem(STORAGE_KEYS.theme) === "dark";
+
+  function applyTheme(dark) {
+    isDark = Boolean(dark);
+    screenEl.classList.toggle("dark", isDark);
+    document.body.classList.toggle("outer-dark", isDark);
+    $("#themeSwitch").classList.toggle("on", isDark);
+    $("#btnThemeRow").setAttribute("aria-checked", isDark ? "true" : "false");
+    $("#themeStateLabel").textContent = isDark ? "داكن" : "فاتح";
+    $("#quickThemeIcon").innerHTML = isDark
+      ? '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6"/>'
+      : '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/>';
+    localStorage.setItem(STORAGE_KEYS.theme, isDark ? "dark" : "light");
+    if (window.QRMasterBridge && typeof window.QRMasterBridge.setTheme === "function") {
+      try { window.QRMasterBridge.setTheme(isDark ? "dark" : "light"); } catch (e) {}
+    }
+  }
+  applyTheme(isDark);
+
+  $("#btnQuickTheme").addEventListener("click", function () {
+    applyTheme(!isDark);
+  });
+  $("#btnThemeRow").addEventListener("click", function () {
+    applyTheme(!isDark);
+    showToast(isDark ? "تم تفعيل الوضع الداكن" : "تم تفعيل الوضع الفاتح");
+  });
+
+  /* ---------- إعدادات الصوت والحفظ التلقائي ---------- */
+  function syncSoundUi() {
+    $("#soundSwitch").classList.toggle("on", soundOn);
+    $("#btnSoundRow").setAttribute("aria-checked", soundOn ? "true" : "false");
+    $("#soundStateLabel").textContent = soundOn ? "مفعّل" : "متوقف";
+  }
+  syncSoundUi();
+
+  $("#btnSoundRow").addEventListener("click", function () {
+    soundOn = !soundOn;
+    localStorage.setItem(STORAGE_KEYS.sound, soundOn ? "on" : "off");
+    syncSoundUi();
+    if (soundOn) playClick("tap");
+    showToast(soundOn ? "تم تفعيل صوت النقر" : "تم إيقاف صوت النقر");
+  });
+
+  var autoHistory = localStorage.getItem(STORAGE_KEYS.autoHistory) !== "off";
+  function syncAutoHistoryUi() {
+    $("#autoHistorySwitch").classList.toggle("on", autoHistory);
+    $("#btnAutoHistoryRow").setAttribute("aria-checked", autoHistory ? "true" : "false");
+    $("#autoHistoryLabel").textContent = autoHistory ? "مفعّل" : "متوقف";
+  }
+  syncAutoHistoryUi();
+
+  $("#btnAutoHistoryRow").addEventListener("click", function () {
+    autoHistory = !autoHistory;
+    localStorage.setItem(STORAGE_KEYS.autoHistory, autoHistory ? "on" : "off");
+    syncAutoHistoryUi();
+    showToast(autoHistory ? "الحفظ التلقائي مفعّل" : "الحفظ التلقائي متوقف");
+  });
+
+  /* ---------- التنقل بين الشاشات الأربع ---------- */
+  var currentTab = "page-home";
+  function showPage(pageId) {
+    currentTab = pageId;
+    $$(".page").forEach(function (p) {
+      p.classList.toggle("active", p.id === pageId);
+    });
+    $$("#tabbar button").forEach(function (b) {
+      b.classList.toggle("sel", b.getAttribute("data-tab") === pageId);
+    });
+    var activePage = $("#" + pageId);
+    if (activePage) activePage.scrollTop = 0;
+  }
+
+  $$("#tabbar button").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      showPage(btn.getAttribute("data-tab"));
+    });
+  });
+
+  window.__handleBackPress = function () {
+    if ($("#scannerSheet").classList.contains("open")) {
+      closeScannerSheet();
+      return true;
+    }
+    if ($("#previewSheet").classList.contains("open")) {
+      closePreviewSheet();
+      return true;
+    }
+    if (currentTab !== "page-home") {
+      showPage("page-home");
+      return true;
+    }
+    return false;
+  };
+
+  /* ---------- أدوات مساعدة: الروابط والحافظة والمشاركة ---------- */
+  function isHttpUrl(value) {
+    return /^https?:\/\/[^\s]+$/i.test(String(value || "").trim());
+  }
+
+  function formatTime(ts) {
+    var d = new Date(ts || Date.now());
+    var hh = d.getHours();
+    var mm = d.getMinutes();
+    return (hh < 10 ? "0" : "") + hh + ":" + (mm < 10 ? "0" : "") + mm;
+  }
+
+  function copyContent(text) {
+    var val = String(text || "");
+    if (!val) return;
+    if (window.QRMasterBridge && typeof window.QRMasterBridge.copyText === "function") {
+      try {
+        window.QRMasterBridge.copyText(val);
+        showToast("تم النسخ إلى الحافظة");
+        return;
+      } catch (e) {}
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(val).then(function () {
+        showToast("تم النسخ إلى الحافظة");
+      }).catch(function () {
+        fallbackCopy(val);
+      });
+    } else {
+      fallbackCopy(val);
+    }
+  }
+
+  function fallbackCopy(val) {
+    var ta = document.createElement("textarea");
+    ta.value = val;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    document.body.removeChild(ta);
+    showToast("تم النسخ إلى الحافظة");
+  }
+
+  function shareContent(text) {
+    var val = String(text || "");
+    if (!val) return;
+    if (window.QRMasterBridge && typeof window.QRMasterBridge.shareText === "function") {
+      try {
+        window.QRMasterBridge.shareText(val);
+        return;
+      } catch (e) {}
+    }
+    if (navigator.share) {
+      navigator.share({ text: val }).catch(function () {});
+    } else {
+      copyContent(val);
+    }
+  }
+
+  function openUrlExternal(url) {
+    if (!isHttpUrl(url)) return;
+    if (window.QRMasterBridge && typeof window.QRMasterBridge.openUrl === "function") {
+      try {
+        window.QRMasterBridge.openUrl(url);
+        return;
+      } catch (e) {}
+    }
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  /* ---------- محرك إنشاء صورة رمز QR بدقة عالية (UTF-8) ---------- */
+  function createQrDataUrl(text) {
+    if (typeof window.qrcode !== "function") {
+      throw new Error("مولّد الرمز غير متاح");
+    }
+    window.qrcode.stringToBytes = window.qrcode.stringToBytesFuncs["UTF-8"];
+    var qr = window.qrcode(0, "M");
+    qr.addData(String(text), "Byte");
+    qr.make();
+
+    var moduleCount = qr.getModuleCount();
+    var margin = 3;
+    var totalModules = moduleCount + margin * 2;
+    var targetSize = 720;
+    var cellSize = Math.max(4, Math.floor(targetSize / totalModules));
+    var canvasSize = totalModules * cellSize;
+
+    var canvas = document.createElement("canvas");
+    canvas.width = canvasSize;
+    canvas.height = canvasSize;
+    var ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, canvasSize, canvasSize);
+
+    ctx.fillStyle = "#16120A";
+    for (var r = 0; r < moduleCount; r++) {
+      for (var c = 0; c < moduleCount; c++) {
+        if (qr.isDark(r, c)) {
+          ctx.fillRect((c + margin) * cellSize, (r + margin) * cellSize, cellSize, cellSize);
+        }
+      }
+    }
+    return canvas.toDataURL("image/png");
+  }
+
+  function saveQrImage(dataUrl) {
+    if (!dataUrl) return;
+    if (window.QRMasterBridge && typeof window.QRMasterBridge.saveQrPng === "function") {
+      try {
+        var res = window.QRMasterBridge.saveQrPng(dataUrl);
+        showToast(res === "ok" ? "تم حفظ الصورة في المعرض" : "تعذّر حفظ الصورة");
+        return;
+      } catch (e) {}
+    }
+    var a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = "QRMaster_" + Date.now() + ".png";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    showToast("تم تنزيل صورة الرمز");
+  }
+
+  /* ---------- إدارة السجل المحلي ---------- */
+  var historyFilter = "all";
+  var historyItems = loadHistory();
+
+  function loadHistory() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEYS.history);
+      var parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function persistHistory() {
+    try {
+      localStorage.setItem(STORAGE_KEYS.history, JSON.stringify(historyItems));
+    } catch (e) {}
+  }
+
+  function recordHistory(text, kind) {
+    if (!autoHistory) return;
+    var clean = String(text || "").trim();
+    if (!clean) return;
+    historyItems = historyItems.filter(function (item) {
+      return !(item.text === clean && item.kind === kind);
+    });
+    historyItems.unshift({
+      id: String(Date.now()) + "_" + Math.random().toString(36).slice(2, 7),
+      text: clean,
+      kind: kind === "scan" ? "scan" : "generate",
+      ts: Date.now()
+    });
+    if (historyItems.length > 40) historyItems = historyItems.slice(0, 40);
+    persistHistory();
+    renderHistory();
+  }
+
+  function formatCountArabic(n) {
+    if (n === 0) return "لا توجد عناصر محفوظة";
+    if (n === 1) return "عنصر واحد محفوظ";
+    if (n === 2) return "عنصران محفوظان";
+    if (n >= 3 && n <= 10) return n + " عناصر محفوظة";
+    return n + " عنصرًا محفوظًا";
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (ch) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch];
+    });
+  }
+
+  function renderHistory() {
+    var listEl = $("#historyList");
+    var emptyEl = $("#historyEmpty");
+    var clearBtn = $("#btnClearAllHistory");
+
+    $("#historyCountLabel").textContent = formatCountArabic(historyItems.length);
+    clearBtn.hidden = historyItems.length === 0;
+
+    var filtered = historyItems.filter(function (item) {
+      if (historyFilter === "all") return true;
+      return item.kind === historyFilter;
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = "";
+      emptyEl.hidden = false;
+      return;
+    }
+
+    emptyEl.hidden = true;
+    listEl.innerHTML = filtered.map(function (item) {
+      var isScan = item.kind === "scan";
+      var badge = isScan ? "ممسوح" : "منشأ";
+      var iconSvg = isScan
+        ? '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M4 12h16"/></svg>'
+        : '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.2"/><rect x="14" y="3" width="7" height="7" rx="1.2"/><rect x="3" y="14" width="7" height="7" rx="1.2"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/></svg>';
+      return (
+        '<div class="glass hist-card" data-id="' + escHtml(item.id) + '">' +
+          '<span class="hist-ic" aria-hidden="true">' + iconSvg + '</span>' +
+          '<div class="hist-body">' +
+            '<span class="hist-text">' + escHtml(item.text) + '</span>' +
+            '<span class="hist-meta"><span>' + badge + '</span><span>·</span><span dir="ltr">' + formatTime(item.ts) + '</span></span>' +
+          '</div>' +
+          '<div class="hist-actions">' +
+            '<button type="button" class="hist-btn" data-action="preview" aria-label="عرض الرمز" title="عرض">' +
+              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>' +
+            '</button>' +
+            '<button type="button" class="hist-btn" data-action="copy" aria-label="نسخ" title="نسخ">' +
+              '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>' +
+            '</button>' +
+            '<button type="button" class="hist-btn soft-sound" data-action="delete" aria-label="حذف" title="حذف">' +
+              '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/></svg>' +
+            '</button>' +
+          '</div>' +
+        '</div>'
+      );
+    }).join("");
+  }
+
+  $$("#historyFilterBar button").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      historyFilter = btn.getAttribute("data-filter") || "all";
+      $$("#historyFilterBar button").forEach(function (b) {
+        b.classList.toggle("sel", b === btn);
+      });
+      renderHistory();
+    });
+  });
+
+  $("#historyList").addEventListener("click", function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest("button[data-action]") : null;
+    if (!btn) return;
+    var card = btn.closest(".hist-card");
+    if (!card) return;
+    var id = card.getAttribute("data-id");
+    var item = historyItems.find(function (x) { return x.id === id; });
+    if (!item) return;
+
+    var action = btn.getAttribute("data-action");
+    if (action === "copy") {
+      copyContent(item.text);
+    } else if (action === "delete") {
+      historyItems = historyItems.filter(function (x) { return x.id !== id; });
+      persistHistory();
+      renderHistory();
+      showToast("تم حذف العنصر");
+    } else if (action === "preview") {
+      openPreviewSheet(item.text);
+    }
+  });
+
+  function clearAllHistory() {
+    if (historyItems.length === 0) {
+      showToast("السجل فارغ بالفعل");
+      return;
+    }
+    historyItems = [];
+    persistHistory();
+    renderHistory();
+    showToast("تم مسح السجل بالكامل");
+  }
+
+  $("#btnClearAllHistory").addEventListener("click", clearAllHistory);
+  $("#btnSettingsClearHistory").addEventListener("click", clearAllHistory);
+
+  renderHistory();
+
+  /* ---------- شاشة توليد رمز QR ---------- */
+  var qrInput = $("#qrInput");
+  var btnClearInput = $("#btnClearInput");
+  var currentGeneratedText = "";
+  var currentGeneratedDataUrl = "";
+
+  qrInput.addEventListener("input", function () {
+    btnClearInput.hidden = qrInput.value.length === 0;
+  });
+
+  btnClearInput.addEventListener("click", function () {
+    qrInput.value = "";
+    btnClearInput.hidden = true;
+    qrInput.focus();
+  });
+
+  $("#btnGenerateQr").addEventListener("click", function () {
+    var val = qrInput.value.trim();
+    if (!val) {
+      showToast("أدخل نصًا أو رابطًا أولًا");
+      qrInput.focus();
+      return;
+    }
+    try {
+      currentGeneratedDataUrl = createQrDataUrl(val);
+      currentGeneratedText = val;
+      $("#generatedQrImg").src = currentGeneratedDataUrl;
+      $("#generatedQrCaption").textContent = val;
+      $("#qrOutputCard").hidden = false;
+      recordHistory(val, "generate");
+      showToast("تم توليد رمز QR");
+    } catch (err) {
+      showToast("تعذّر توليد الرمز لهذا النص");
+    }
+  });
+
+  $("#btnSaveQr").addEventListener("click", function () {
+    saveQrImage(currentGeneratedDataUrl);
+  });
+  $("#btnShareGenerated").addEventListener("click", function () {
+    shareContent(currentGeneratedText);
+  });
+  $("#btnCopyGenerated").addEventListener("click", function () {
+    copyContent(currentGeneratedText);
+  });
+
+  /* ---------- معالجة نتائج المسح (الأصلية أو الكاميرا أو الصور) ---------- */
+  var lastScannedText = "";
+
+  function handleScanSuccess(rawValue) {
+    var value = String(rawValue || "").trim();
+    if (!value) return;
+    lastScannedText = value;
+    var urlMode = isHttpUrl(value);
+    $("#scanResultBadge").textContent = urlMode ? "رابط إلكتروني" : "نص ممسوح";
+    $("#scanResultTime").textContent = formatTime(Date.now());
+    $("#scanResultText").textContent = value;
+    $("#btnOpenScannedUrl").hidden = !urlMode;
+    $("#scanResultCard").hidden = false;
+    recordHistory(value, "scan");
+    showPage("page-home");
+    showToast("تمت قراءة الرمز بنجاح");
+  }
+
+  window.__onNativeScanResult = function (payload) {
+    if (!payload) return;
+    if (payload.status === "ok" && payload.value) {
+      handleScanSuccess(payload.value);
+    } else if (payload.status === "error") {
+      openScannerSheet();
+    }
+  };
+
+  $("#btnCopyScanned").addEventListener("click", function () {
+    copyContent(lastScannedText);
+  });
+  $("#btnShareScanned").addEventListener("click", function () {
+    shareContent(lastScannedText);
+  });
+  $("#btnOpenScannedUrl").addEventListener("click", function () {
+    openUrlExternal(lastScannedText);
+  });
+
+  /* ---------- المسح من صورة محلية ---------- */
+  var scanImageInput = $("#scanImageInput");
+  $("#btnScanFromImage").addEventListener("click", function () {
+    scanImageInput.value = "";
+    scanImageInput.click();
+  });
+  $("#btnSheetPickImage").addEventListener("click", function () {
+    closeScannerSheet();
+    scanImageInput.value = "";
+    scanImageInput.click();
+  });
+
+  scanImageInput.addEventListener("change", function () {
+    var file = scanImageInput.files && scanImageInput.files[0];
+    if (!file) return;
+    decodeQrFromImageFile(file);
+  });
+
+  function decodeQrFromImageFile(file) {
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var maxDim = 1024;
+        var w = img.naturalWidth || img.width;
+        var h = img.naturalHeight || img.height;
+        if (!w || !h) {
+          showToast("تعذّر قراءة الصورة");
+          return;
+        }
+        if (w > maxDim || h > maxDim) {
+          var ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        var canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        var ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, w, h);
+        var imageData = ctx.getImageData(0, 0, w, h);
+        if (typeof window.jsQR === "function") {
+          var code = window.jsQR(imageData.data, w, h, { inversionAttempts: "attemptBoth" });
+          if (code && code.data) {
+            handleScanSuccess(code.data);
+            return;
+          }
+        }
+        showToast("لم يُعثر على رمز QR في الصورة");
+      };
+      img.onerror = function () {
+        showToast("صيغة الصورة غير مدعومة");
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  /* ---------- المسح المباشر (الأصلي في أندرويد أو كاميرا المتصفح) ---------- */
+  var videoStream = null;
+  var scanLoopId = 0;
+  var scanCanvas = document.createElement("canvas");
+  var scanCtx = scanCanvas.getContext("2d", { willReadFrequently: true });
+
+  $("#btnScanNow").addEventListener("click", function () {
+    if (window.QRMasterBridge && typeof window.QRMasterBridge.startScan === "function") {
+      try {
+        window.QRMasterBridge.startScan();
+        return;
+      } catch (e) {}
+    }
+    openScannerSheet();
+  });
+
+  function openScannerSheet() {
+    $("#scannerVeil").classList.add("open");
+    $("#scannerSheet").classList.add("open");
+    $("#cameraFallback").hidden = true;
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      $("#cameraFallback").hidden = false;
+      return;
+    }
+
+    navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: "environment" } },
+      audio: false
+    }).then(function (stream) {
+      if (!$("#scannerSheet").classList.contains("open")) {
+        stream.getTracks().forEach(function (t) { t.stop(); });
+        return;
+      }
+      videoStream = stream;
+      var video = $("#scannerVideo");
+      video.srcObject = stream;
+      video.play().catch(function () {});
+      scanLoopId = requestAnimationFrame(tickCameraScan);
+    }).catch(function () {
+      $("#cameraFallback").hidden = false;
+    });
+  }
+
+  function tickCameraScan() {
+    if (!$("#scannerSheet").classList.contains("open")) return;
+    var video = $("#scannerVideo");
+    if (video.readyState === video.HAVE_ENOUGH_DATA && video.videoWidth > 0) {
+      scanCanvas.width = video.videoWidth;
+      scanCanvas.height = video.videoHeight;
+      scanCtx.drawImage(video, 0, 0, scanCanvas.width, scanCanvas.height);
+      var imgData = scanCtx.getImageData(0, 0, scanCanvas.width, scanCanvas.height);
+      if (typeof window.jsQR === "function") {
+        var found = window.jsQR(imgData.data, scanCanvas.width, scanCanvas.height, { inversionAttempts: "dontInvert" });
+        if (found && found.data) {
+          closeScannerSheet();
+          handleScanSuccess(found.data);
+          return;
+        }
+      }
+    }
+    scanLoopId = requestAnimationFrame(tickCameraScan);
+  }
+
+  function closeScannerSheet() {
+    $("#scannerVeil").classList.remove("open");
+    $("#scannerSheet").classList.remove("open");
+    if (scanLoopId) {
+      cancelAnimationFrame(scanLoopId);
+      scanLoopId = 0;
+    }
+    if (videoStream) {
+      videoStream.getTracks().forEach(function (t) { t.stop(); });
+      videoStream = null;
+    }
+    var video = $("#scannerVideo");
+    if (video) video.srcObject = null;
+  }
+
+  $("#btnCloseScanner").addEventListener("click", closeScannerSheet);
+  $("#scannerVeil").addEventListener("click", closeScannerSheet);
+
+  /* ---------- نافذة معاينة عنصر من السجل ---------- */
+  var previewCurrentText = "";
+  var previewCurrentDataUrl = "";
+
+  function openPreviewSheet(text) {
+    try {
+      previewCurrentText = text;
+      previewCurrentDataUrl = createQrDataUrl(text);
+      $("#previewSheetImg").src = previewCurrentDataUrl;
+      $("#previewSheetSub").textContent = text;
+      $("#previewVeil").classList.add("open");
+      $("#previewSheet").classList.add("open");
+    } catch (e) {
+      showToast("تعذّر عرض الرمز");
+    }
+  }
+
+  function closePreviewSheet() {
+    $("#previewVeil").classList.remove("open");
+    $("#previewSheet").classList.remove("open");
+  }
+
+  $("#btnPreviewClose").addEventListener("click", closePreviewSheet);
+  $("#previewVeil").addEventListener("click", closePreviewSheet);
+  $("#btnPreviewCopy").addEventListener("click", function () {
+    copyContent(previewCurrentText);
+  });
+  $("#btnPreviewSave").addEventListener("click", function () {
+    saveQrImage(previewCurrentDataUrl);
+  });
+
+  /* ---------- نظام التحديث الهوائي داخل التطبيق (OTA) دون إعادة تثبيت ---------- */
+  var otaState = {
+    status: "idle",
+    currentVersion: "2.0.0",
+    currentBundle: 100,
+    pendingVersion: ""
+  };
+
+  function updateVersionLabels(ver) {
+    if (!ver) return;
+    otaState.currentVersion = String(ver);
+    var aboutEl = $("#aboutVersionText");
+    if (aboutEl) {
+      aboutEl.textContent = "الإصدار " + otaState.currentVersion + " · ماسح ومولّد رموز QR";
+    }
+  }
+
+  function renderOtaUi(payload) {
+    var subEl = $("#otaStatusSub");
+    var progWrap = $("#otaProgressWrap");
+    var progBar = $("#otaProgressBar");
+    var badgeEl = $("#otaBadgeTag");
+    var bannerEl = $("#otaBanner");
+    var status = payload.status || "idle";
+    otaState.status = status;
+    bannerEl.hidden = true;
+
+    if (payload.currentVersion) {
+      updateVersionLabels(payload.currentVersion);
+    }
+
+    if (status === "checking") {
+      subEl.textContent = "جارٍ التحقق من وجود تحديث...";
+      progWrap.hidden = true;
+      badgeEl.textContent = "يفحص";
+      badgeEl.classList.remove("ready");
+    } else if (status === "downloading" || status === "apk_downloading") {
+      var pct = Math.max(4, Math.min(100, Number(payload.percent) || 15));
+      var targetVer = payload.versionName ? " (" + payload.versionName + ")" : "";
+      subEl.textContent = "جارٍ تنزيل التحديث" + targetVer + " · " + pct + "%";
+      progWrap.hidden = false;
+      progBar.style.width = pct + "%";
+      badgeEl.textContent = pct + "%";
+      badgeEl.classList.remove("ready");
+    } else if (status === "ready") {
+      var readyVer = payload.versionName || "";
+      otaState.pendingVersion = readyVer;
+      subEl.textContent = "التحديث " + readyVer + " جاهز للتطبيق الفوري";
+      progWrap.hidden = true;
+      badgeEl.textContent = "تطبيق";
+      badgeEl.classList.add("ready");
+      $("#otaBannerTitle").textContent = readyVer ? ("تحديث جديد جاهز · " + readyVer) : "تحديث جديد جاهز";
+      $("#otaBannerSub").textContent = "يُطبَّق فورًا دون إعادة تثبيت";
+      $("#btnApplyOtaNow").textContent = "تحديث الآن";
+      bannerEl.hidden = false;
+      if (payload.manual) {
+        showToast("تم تنزيل التحديث وهو جاهز للتطبيق");
+      }
+    } else if (status === "apk_available") {
+      var apkVer = payload.versionName || "";
+      otaState.pendingVersion = apkVer;
+      subEl.textContent = "يتوفر تحديث أساسي للإصدار " + apkVer;
+      progWrap.hidden = true;
+      badgeEl.textContent = "تحديث";
+      badgeEl.classList.add("ready");
+      $("#otaBannerTitle").textContent = "يتوفر تحديث جديد · " + apkVer;
+      $("#otaBannerSub").textContent = "تحديث الحزمة الأساسية للتطبيق";
+      $("#btnApplyOtaNow").textContent = "تنزيل";
+      bannerEl.hidden = false;
+    } else if (status === "up_to_date") {
+      subEl.textContent = "أنت على أحدث إصدار (" + otaState.currentVersion + ")";
+      progWrap.hidden = true;
+      badgeEl.textContent = "محدّث";
+      badgeEl.classList.remove("ready");
+      bannerEl.hidden = true;
+      if (payload.manual) {
+        showToast("أنت تستخدم أحدث إصدار");
+      }
+    } else if (status === "error") {
+      subEl.textContent = "الإصدار " + otaState.currentVersion + " · اضغط لإعادة الفحص";
+      progWrap.hidden = true;
+      badgeEl.textContent = "فحص";
+      badgeEl.classList.remove("ready");
+      if (payload.manual) {
+        showToast("تعذّر التحقق من التحديث حاليًا");
+      }
+    } else {
+      subEl.textContent = "الإصدار " + otaState.currentVersion + " · التحقق من التحديثات";
+      progWrap.hidden = true;
+      badgeEl.textContent = "فحص";
+      badgeEl.classList.remove("ready");
+    }
+  }
+
+  window.__onOtaEvent = function (payload) {
+    if (!payload) return;
+    renderOtaUi(payload);
+  };
+
+  function applyOrTriggerOta(manual) {
+    if (otaState.status === "checking" || otaState.status === "downloading" || otaState.status === "apk_downloading") {
+      return;
+    }
+    if (window.QRMasterBridge) {
+      if (otaState.status === "ready" && typeof window.QRMasterBridge.applyPendingOta === "function") {
+        showToast("جارٍ تطبيق التحديث...");
+        window.QRMasterBridge.applyPendingOta();
+        return;
+      }
+      if (otaState.status === "apk_available" && typeof window.QRMasterBridge.installPendingApk === "function") {
+        window.QRMasterBridge.installPendingApk();
+        return;
+      }
+      if (typeof window.QRMasterBridge.checkOtaUpdate === "function") {
+        window.QRMasterBridge.checkOtaUpdate(Boolean(manual));
+        return;
+      }
+    }
+
+    /* فحص المعاينة عبر الويب */
+    renderOtaUi({ status: "checking" });
+    fetch("ota-manifest.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) {
+        if (!r.ok) throw new Error("manifest status");
+        return r.json();
+      })
+      .then(function (manifest) {
+        var remoteBundle = Number(manifest && manifest.bundleVersion) || 0;
+        var remoteVer = String((manifest && manifest.versionName) || otaState.currentVersion);
+        if (remoteBundle > otaState.currentBundle) {
+          renderOtaUi({ status: "ready", versionName: remoteVer, manual: manual });
+        } else {
+          renderOtaUi({ status: "up_to_date", currentVersion: otaState.currentVersion, manual: manual });
+        }
+      })
+      .catch(function () {
+        renderOtaUi({ status: "error", manual: manual });
+      });
+  }
+
+  $("#btnOtaUpdateRow").addEventListener("click", function () {
+    applyOrTriggerOta(true);
+  });
+
+  $("#btnApplyOtaNow").addEventListener("click", function () {
+    if (window.QRMasterBridge) {
+      if (otaState.status === "ready" && typeof window.QRMasterBridge.applyPendingOta === "function") {
+        showToast("جارٍ تطبيق التحديث...");
+        window.QRMasterBridge.applyPendingOta();
+        return;
+      }
+      if (otaState.status === "apk_available" && typeof window.QRMasterBridge.installPendingApk === "function") {
+        window.QRMasterBridge.installPendingApk();
+        return;
+      }
+    }
+    window.location.reload();
+  });
+
+  function initOtaBootstrap() {
+    if (window.QRMasterBridge) {
+      try {
+        if (typeof window.QRMasterBridge.markBootHealthy === "function") {
+          window.QRMasterBridge.markBootHealthy();
+        }
+        if (typeof window.QRMasterBridge.getOtaInfo === "function") {
+          var raw = window.QRMasterBridge.getOtaInfo();
+          var info = raw ? JSON.parse(raw) : null;
+          if (info) {
+            otaState.currentBundle = Number(info.bundleVersion) || 100;
+            updateVersionLabels(info.versionName || "2.0.0");
+            if (info.pendingReady && info.pendingVersionName) {
+              renderOtaUi({ status: "ready", versionName: info.pendingVersionName, currentVersion: info.versionName });
+            } else {
+              renderOtaUi({ status: "idle", currentVersion: info.versionName });
+            }
+          }
+        }
+      } catch (e) {}
+
+      setTimeout(function () {
+        if (otaState.status !== "ready") {
+          applyOrTriggerOta(false);
+        }
+      }, 2500);
+      return;
+    }
+
+    fetch("ota-builtin.json", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (meta) {
+        if (meta) {
+          otaState.currentBundle = Number(meta.bundleVersion) || 100;
+          updateVersionLabels(meta.versionName || "2.0.0");
+          renderOtaUi({ status: "idle", currentVersion: otaState.currentVersion });
+        }
+      })
+      .catch(function () {});
+  }
+
+  initOtaBootstrap();
+})();
+</script>
+</body>
+</html>
